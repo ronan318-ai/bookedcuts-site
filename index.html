@@ -259,7 +259,6 @@ footer .logo i{background:var(--green)}
 .player:not(.playing){background:transparent;border-color:transparent;box-shadow:none;overflow:visible}
 .player:not(.playing) .segs{opacity:0}
 .poster{background:transparent!important;overflow:visible}
-#orbc{position:absolute;left:-20%;top:-20%;width:140%;height:140%;pointer-events:none}
 .poster .pmid{position:absolute;left:0;right:0;top:auto;bottom:9%;transform:none;z-index:2;gap:10px;pointer-events:none}
 .poster .pmid p{font:600 clamp(22px,2.1vw,30px)/1.15 Fraunces;color:#fff;text-shadow:0 0 18px rgba(20,50,160,.9),0 2px 30px rgba(0,0,0,.8)}
 .poster .pmid small{font:700 12px/1 Inter;letter-spacing:.16em;text-transform:uppercase;color:#A9BEFF}
@@ -303,6 +302,7 @@ h1{font-size:clamp(42px,5.4vw,76px)}
   .tile{min-height:0;padding:16px;gap:12px}
   .tile .vz{min-height:120px}
 }
+.player:not(.playing){display:none}
 </style>
 </head>
 <body>
@@ -447,10 +447,6 @@ h1{font-size:clamp(42px,5.4vw,76px)}
       <div class="tapzones"><button aria-label="Previous" id="tPrev"></button><button aria-label="Next" id="tNext"></button></div>
       <div class="endcta"><button class="btn b-gold rp" id="replay">↺</button><a href="#offer" class="btn b-gold">Get this for my shop <svg><use href="#ar"/></svg></a></div>
 
-      <div class="poster" id="poster">
-        <canvas id="orbc" aria-hidden="true"></canvas>
-        <div class="pmid"><p>Click to see how we<br>get you more clients</p><small>About 40 seconds</small></div>
-      </div>
     </div>
   </div>
 </div></header>
@@ -554,8 +550,7 @@ h1{font-size:clamp(42px,5.4vw,76px)}
     var on=SC[i];on.classList.remove('on');void on.offsetWidth;on.classList.add('on');
     tm=setTimeout(function(){show(cur+1)},DUR);
   }
-  function play(){P.classList.add('playing');$('#poster').classList.add('gone');show(0)}
-  $('#poster').addEventListener('click',play);
+  function play(){P.classList.add('playing');show(0)}
   $('#go').addEventListener('click',function(){play();if(innerWidth<980)P.scrollIntoView({behavior:'smooth',block:'center'})});
   $('#tNext').addEventListener('click',function(){if(cur>=0)show(cur+1)});
   $('#tPrev').addEventListener('click',function(){if(cur>=0)show(cur-1)});
@@ -565,64 +560,6 @@ h1{font-size:clamp(42px,5.4vw,76px)}
   P.addEventListener('pointerup',function(){if(P.classList.contains('paused')){P.classList.remove('paused');var b=SG[cur].querySelector('b'),w=b.getBoundingClientRect().width/SG[cur].getBoundingClientRect().width;tm=setTimeout(function(){show(cur+1)},DUR*(1-w))}});
 
 
-  /* ---- plasma orb (WebGL shader, original) ---- */
-  (function(){
-    var c=$('#orbc');if(!c)return;
-    var gl=c.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true});
-    var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(!gl){c.style.background='radial-gradient(circle at 50% 47%,#3a62ff 0,#0b1f6e 12%,rgba(10,25,90,.35) 18%,transparent 26%)';return}
-    var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-    var fs=[
-'precision highp float;uniform vec2 res;uniform float t;',
-'float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
-'float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);',
-' return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),',
-'  mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}',
-'float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*noise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return v;}',
-'mat3 rY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}',
-'mat3 rX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}',
-'void main(){',
-' vec2 uv=(gl_FragCoord.xy-.5*res)/min(res.x,res.y);uv.y-=.036;',
-' float R=.165,d=length(uv);vec3 col=vec3(0.);float a=0.;',
-' float o=max(d-R,0.);',
-' float halo=exp(-o*11.)*.42+exp(-o*38.)*.55;',
-' vec3 hc=vec3(.10,.24,.95)*halo;',
-' vec2 cell=floor(uv*70.);float h=hash(vec3(cell,3.));',
-' float sp=0.;if(h>.975){vec2 f=fract(uv*70.)-.5;sp=smoothstep(.12,0.,length(f))*(.4+.6*sin(t*2.5+h*60.))*exp(-o*6.)*step(R,d);}',
-' hc+=vec3(.6,.75,1.)*sp;',
-' if(d<R){',
-'  vec2 q=uv/R;float z=sqrt(max(0.,1.-dot(q,q)));vec3 n=vec3(q,z);',
-'  vec3 p=rX(.35)*rY(t*.22)*n;',
-'  vec3 w=vec3(fbm(p*1.8+t*.10),fbm(p*1.8+vec3(5.2,1.3,2.8)-t*.08),fbm(p*1.8+vec3(1.3,7.,2.)+t*.06));',
-'  float f=fbm(p*2.6+w*2.4);',
-'  float f2=fbm(p*5.5+w*3.2+vec3(0.,t*.05,0.));',
-'  float r1=pow(1.-abs(f*2.-1.),7.);',
-'  float r2=pow(1.-abs(f2*2.-1.),16.);',
-'  float r3=pow(1.-abs(fbm(p*11.+w*4.)*2.-1.),26.);',
-'  vec3 deep=vec3(.006,.018,.075),mid=vec3(.04,.12,.48),hi=vec3(.42,.62,1.),ice=vec3(.82,.9,1.);',
-'  col=mix(deep,mid,smoothstep(.25,.85,f));',
-'  col+=hi*r1*.75+ice*r2*.65+ice*r3*.35;',
-'  float core=pow(z,5.);col+=vec3(.16,.3,.85)*core*.35;',
-'  col*=.45+.75*z;',
-'  float fr=pow(1.-z,2.2);col+=vec3(.22,.42,1.)*fr*1.25+vec3(.7,.82,1.)*pow(1.-z,7.)*.8;',
-'  vec3 L=normalize(vec3(-.55,.6,.75));float s=pow(max(dot(reflect(-L,n),vec3(0.,0.,1.)),0.),60.);col+=ice*s*.55;',
-'  float s2=pow(max(dot(reflect(-normalize(vec3(.6,-.5,.6)),n),vec3(0.,0.,1.)),0.),20.);col+=vec3(.2,.35,.9)*s2*.25;',
-'  float e=smoothstep(R,R-.0025,d);col=mix(hc,col,e);a=mix(min(1.,max(hc.b,max(hc.r,hc.g))*1.15),1.,e);',
-' }else{col=hc;a=min(1.,max(col.b,max(col.r,col.g))*1.15);}',
-' col+=vec3(.55,.72,1.)*smoothstep(.004,0.,abs(d-R))*.7;a=max(a,smoothstep(.004,0.,abs(d-R))*.7);',
-' gl_FragColor=vec4(col,a);',
-'}'].join('\n');
-    function sh(type,src){var o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}
-    var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
-    var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-    var loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-    var uR=gl.getUniformLocation(pr,'res'),uT=gl.getUniformLocation(pr,'t'),t0=performance.now(),vis=true;
-    function size(){var dpr=Math.min(2,devicePixelRatio||1),r=c.getBoundingClientRect();c.width=r.width*dpr;c.height=r.height*dpr;gl.viewport(0,0,c.width,c.height)}
-    function draw(now){gl.uniform2f(uR,c.width,c.height);gl.uniform1f(uT,RM?8:(now-t0)/1000);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
-    function loop(now){if(P.classList.contains('playing'))return;if(vis)draw(now);if(!RM)requestAnimationFrame(loop)}
-    new IntersectionObserver(function(e){vis=e[0].isIntersecting}).observe(c);
-    size();addEventListener('resize',size);requestAnimationFrame(loop);
-  })();
   /* ---- before / after weeks ---- */
   var D=['Mon','Tue','Wed','Thu','Fri'],gaps=[[0,3],[1,2,5],[4],[1,3],[2,5]],gi=0,hBad='',hGood='';
   D.forEach(function(d){hBad+='<b>'+d+'</b>';hGood+='<b>'+d+'</b>'});
