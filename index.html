@@ -575,7 +575,10 @@ h1{font-size:clamp(42px,5.4vw,76px)}
     e.preventDefault();var f=e.target,fd=new FormData(f),b=f.querySelector('button');
     var d={name:fd.get('name'),business:fd.get('business'),phone:fd.get('phone'),email:'',website:fd.get('website')||'',review_cards:'',plan:'BookedCuts · '+fd.get('plan'),message:'From the BookedCuts site'};
     b.disabled=true;b.style.opacity=.6;
-    fetch(f.dataset.endpoint,{method:'POST',mode:'no-cors',body:new URLSearchParams(d)}).then(function(){$('#fw').style.display='none';$('#done').style.display='block'},function(){b.disabled=false;b.style.opacity=1});
+    if(d.website)return;
+    var mail=fetch('https://formsubmit.co/ajax/bookedcuts@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_subject:'New BookedCuts lead: '+d.business,_template:'table',_captcha:'false',Name:d.name,Shop:d.business,Phone:d.phone,Barbers:fd.get('plan')||'Not picked',Page:location.href})});
+    var sheet=fetch(f.dataset.endpoint,{method:'POST',mode:'no-cors',body:new URLSearchParams(d)});
+    Promise.allSettled([mail,sheet]).then(function(r){if(r[0].status==='fulfilled'||r[1].status==='fulfilled'){$('#fw').style.display='none';$('#done').style.display='block'}else{b.disabled=false;b.style.opacity=1}});
   });
 })();
 </script>
